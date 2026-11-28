@@ -1,3 +1,20 @@
+# HELP spacelift_worker_pool_schedulable_runs The number of runs waiting for or executing on a worker in a worker pool, by the run's state, type and whether it is a drift detection run; READY is reported for every known type and drift value, 0 when no such run is waiting; partial when spacelift_worker_pool_schedulable_runs_truncated is 1
+# TYPE spacelift_worker_pool_schedulable_runs gauge
+spacelift_worker_pool_schedulable_runs{drift="false",state="READY",type="DESTROY",worker_pool_id="01HQZXE1B2C3D4E5F6G7H8J9K0",worker_pool_name="first-pool"} 0
+spacelift_worker_pool_schedulable_runs{drift="false",state="READY",type="PARSE",worker_pool_id="01HQZXE1B2C3D4E5F6G7H8J9K0",worker_pool_name="first-pool"} 0
+spacelift_worker_pool_schedulable_runs{drift="false",state="READY",type="PROPOSED",worker_pool_id="01HQZXE1B2C3D4E5F6G7H8J9K0",worker_pool_name="first-pool"} 0
+spacelift_worker_pool_schedulable_runs{drift="false",state="READY",type="TASK",worker_pool_id="01HQZXE1B2C3D4E5F6G7H8J9K0",worker_pool_name="first-pool"} 0
+spacelift_worker_pool_schedulable_runs{drift="false",state="READY",type="TESTING",worker_pool_id="01HQZXE1B2C3D4E5F6G7H8J9K0",worker_pool_name="first-pool"} 0
+spacelift_worker_pool_schedulable_runs{drift="false",state="READY",type="TRACKED",worker_pool_id="01HQZXE1B2C3D4E5F6G7H8J9K0",worker_pool_name="first-pool"} 0
+spacelift_worker_pool_schedulable_runs{drift="true",state="READY",type="DESTROY",worker_pool_id="01HQZXE1B2C3D4E5F6G7H8J9K0",worker_pool_name="first-pool"} 0
+spacelift_worker_pool_schedulable_runs{drift="true",state="READY",type="PARSE",worker_pool_id="01HQZXE1B2C3D4E5F6G7H8J9K0",worker_pool_name="first-pool"} 0
+spacelift_worker_pool_schedulable_runs{drift="true",state="READY",type="PROPOSED",worker_pool_id="01HQZXE1B2C3D4E5F6G7H8J9K0",worker_pool_name="first-pool"} 0
+spacelift_worker_pool_schedulable_runs{drift="true",state="READY",type="TASK",worker_pool_id="01HQZXE1B2C3D4E5F6G7H8J9K0",worker_pool_name="first-pool"} 0
+spacelift_worker_pool_schedulable_runs{drift="true",state="READY",type="TESTING",worker_pool_id="01HQZXE1B2C3D4E5F6G7H8J9K0",worker_pool_name="first-pool"} 0
+spacelift_worker_pool_schedulable_runs{drift="true",state="READY",type="TRACKED",worker_pool_id="01HQZXE1B2C3D4E5F6G7H8J9K0",worker_pool_name="first-pool"} 0
+# HELP spacelift_worker_pool_schedulable_runs_truncated Whether the search returned only some of a worker pool's schedulable runs (1), so the by-state counts are partial, or all of them (0)
+# TYPE spacelift_worker_pool_schedulable_runs_truncated gauge
+spacelift_worker_pool_schedulable_runs_truncated{worker_pool_id="01HQZXE1B2C3D4E5F6G7H8J9K0",worker_pool_name="first-pool"} 0
 # HELP spacelift_worker_pool_workers_by_status The number of workers in a worker pool by status: idle, busy, drained_idle or drained_busy
 # TYPE spacelift_worker_pool_workers_by_status gauge
 spacelift_worker_pool_workers_by_status{status="busy",worker_pool_id="01HQZXE1B2C3D4E5F6G7H8J9K0",worker_pool_name="first-pool"} 0

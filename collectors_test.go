@@ -66,7 +66,7 @@ func TestEnabledOptIn(t *testing.T) {
 		{name: "opt-in enabled", enabled: map[string]bool{"workerstatus": true}, want: []string{"workerstatus"}},
 		{name: "opt-in disabled", enabled: map[string]bool{"workerstatus": false}},
 		{name: "default collector only", enabled: map[string]bool{"usage": true}},
-		{name: "every collector", enabled: allCollectorsEnabled(), want: []string{"workerstatus"}},
+		{name: "every collector", enabled: allCollectorsEnabled(), want: []string{"workerstatus", "queue"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			if got := enabledOptIn(test.enabled); !slices.Equal(got, test.want) {
