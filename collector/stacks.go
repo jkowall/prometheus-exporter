@@ -57,6 +57,15 @@ func NewStacks() Collector {
 
 func (c *stacks) Name() string { return "stacks" }
 
+// VersionGatedFields declares the root stacks field. The API refuses it to a
+// machine-user API key: current releases answer "not available for machine
+// sessions", which classify already reads as unsupported, but releases before
+// April 2026 left the field out of such a session's schema altogether, so
+// those answer "Cannot query field" for it. Declaring it makes both read as
+// unsupported. The fields beneath it are not declared, so a schema lacking
+// one of them still fails the collector.
+func (c *stacks) VersionGatedFields() []string { return []string{"stacks"} }
+
 func (c *stacks) Describe(ch chan<- *prometheus.Desc) {
 	ch <- c.info
 	ch <- c.state

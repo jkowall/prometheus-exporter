@@ -27,8 +27,9 @@ type VersionGated interface {
 
 // machineSessionError is the message the API returns for fields a machine
 // (API key) session may not read. Spacelift SaaS stopped gating the fields
-// this exporter reads in August 2026, but Self-Hosted releases older than that
-// still gate publicWorkerPool, usage and metrics.
+// the default collectors read in August 2026, but Self-Hosted releases older
+// than that still gate publicWorkerPool, usage and metrics. Every release
+// still gates stacks, which the opt-in stacks collector reads.
 //
 // Matching on the message is unpleasant, but the GraphQL response carries no
 // machine-readable error code, and the alternative of failing the collector is

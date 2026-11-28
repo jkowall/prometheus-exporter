@@ -177,11 +177,13 @@ func TestOptInCollectorFailurePolicy(t *testing.T) {
 		// missingField, on type onType, is a field the document selects;
 		// gated is whether the collector declares it in VersionGatedFields.
 		// workerstatus declares none, so a schema without busy fails it.
+		// stacks declares its root field, which releases before April 2026
+		// hide from machine-user API keys.
 		missingField, onType string
 		gated                bool
 	}{
 		"workerstatus": {operation: "PrometheusExporter_WorkerStatus", missingField: "busy", onType: "Worker"},
-		"stacks":       {operation: "PrometheusExporter_Stacks", missingField: "stateSetAt", onType: "Stack"},
+		"stacks":       {operation: "PrometheusExporter_Stacks", missingField: "stacks", onType: "Query", gated: true},
 	}
 
 	for _, spec := range collectorSpecs {

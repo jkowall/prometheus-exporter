@@ -22,7 +22,8 @@ the format `https://<account>.app.spacelift.io`, for example `https://my-account
 `usage` field requires it). Self-Hosted releases older than August 2026 restrict `publicWorkerPool`,
 `usage` and `metrics` to non-machine keys; on such a release, run the exporter with an admin user's
 key or with `--partial-scrapes`, which serves the private worker pool metrics and reports the
-restricted collectors as unsupported (see below).
+restricted collectors as unsupported (see below). The opt-in `stacks` collector needs a key that is
+not a machine user on every release, SaaS included (see [Sizing `stacks`](#sizing-stacks)).
 
 #### OIDC API keys with rotating secrets
 
@@ -353,6 +354,13 @@ spacelift_worker_pool_workers_by_status{status="drained_busy"} > 0
 ### Sizing `stacks`
 
 `stacks` is experimental: its metric names and labels may change in a later release.
+
+`stacks` needs an API key that is not a machine user. The API refuses the root `stacks` field to
+machine-user keys on every release, SaaS included: current releases answer "not available for
+machine sessions", and releases from before April 2026 leave the field out of such a key's schema.
+Either way the collector reports `spacelift_scrape_collector_supported{collector="stacks"} 0`
+instead of failing, and serves no stack series. The listing also covers only the spaces the key
+can read.
 
 Each request lists all stacks the API key can read, in one response that grows with the number of
 stacks. Without a cache, the formula in [Scrape interval and API load](#scrape-interval-and-api-load)
