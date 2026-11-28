@@ -179,6 +179,8 @@ OPTIONS:
    --collector.workerstatus.cache-ttl duration      Serve the workerstatus collector's last result for this long instead of querying the API on every scrape. A failure is retried after at most 30s, or this duration if shorter, and a request cut short by --scrape-timeout is not kept. 0 queries on every scrape (default: 0s) [$SPACELIFT_PROMEX_COLLECTOR_WORKERSTATUS_CACHE_TTL]
    --[no-]collector.queue            Enable the queue collector (default: false) [$SPACELIFT_PROMEX_COLLECTOR_QUEUE]
    --collector.queue.cache-ttl duration             Serve the queue collector's last result for this long instead of querying the API on every scrape. A failure is retried after at most 30s, or this duration if shorter, and a request cut short by --scrape-timeout is not kept. 0 queries on every scrape (default: 0s) [$SPACELIFT_PROMEX_COLLECTOR_QUEUE_CACHE_TTL]
+   --[no-]collector.publicqueue      Enable the publicqueue collector (default: false) [$SPACELIFT_PROMEX_COLLECTOR_PUBLICQUEUE]
+   --collector.publicqueue.cache-ttl duration       Serve the publicqueue collector's last result for this long instead of querying the API on every scrape. A failure is retried after at most 30s, or this duration if shorter, and a request cut short by --scrape-timeout is not kept. 0 queries on every scrape (default: 0s) [$SPACELIFT_PROMEX_COLLECTOR_PUBLICQUEUE_CACHE_TTL]
 ```
 
 ## Version
@@ -241,6 +243,7 @@ What each collector serves:
 | `aggregates`       | Account-wide stack counts by state, resource drift, average stack size and run-duration stats |
 | `workerstatus`     | Opt-in: per-pool worker counts by status, listing every worker again                          |
 | `queue`            | Opt-in: per-pool schedulable runs by state, type and drift, with a search and count per pool  |
+| `publicqueue`      | Opt-in: the account's schedulable runs on the public worker pool by state, type and drift     |
 
 Worker pool and stack-state series change as runs are queued, start and finish. How stale each
 collector can be depends on what you alert or scale on: scrape it as often as its most
@@ -316,6 +319,7 @@ lists. Enable them one at a time and watch
 | -------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `workerstatus` | `--collector.workerstatus` | A second `workerPools` request that lists every worker of every pool, as `workerpools` does; 4 series per private pool                                                            |
 | `queue`        | `--collector.queue`        | Another `workerPools` request, with a search and a count of schedulable runs per pool; 12 `READY` series per private pool, plus one per other state, type and drift value present |
+| `publicqueue`  | `--collector.publicqueue`  | A `publicWorkerPool` request with the same search and count for the public pool; 12 `READY` series, plus one per other state, type and drift value present                        |
 
 Run opt-in collectors with `--partial-scrapes`. Every collector shares one `--scrape-timeout`
 deadline, and in the default strict mode one collector that fails, is unsupported or runs out of
@@ -324,11 +328,13 @@ only its own series, and its `spacelift_scrape_collector_success` or
 `spacelift_scrape_collector_supported` series says so. The exporter logs a warning at startup when
 an opt-in collector is enabled without `--partial-scrapes`.
 
-| Metric                                             | Collector      | Labels                                                         | Description                                                                                                                                                                       |
-| -------------------------------------------------- | -------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `spacelift_worker_pool_workers_by_status`          | `workerstatus` | `worker_pool_id`, `worker_pool_name`, `status`                 | Workers by status: `idle`, `busy`, `drained_idle` (drained and idle) or `drained_busy` (drained and busy)                                                                         |
-| `spacelift_worker_pool_schedulable_runs`           | `queue`        | `worker_pool_id`, `worker_pool_name`, `state`, `type`, `drift` | Runs waiting for or executing on a worker, by the run's state, type and whether it is a drift detection run; partial when `spacelift_worker_pool_schedulable_runs_truncated` is 1 |
-| `spacelift_worker_pool_schedulable_runs_truncated` | `queue`        | `worker_pool_id`, `worker_pool_name`                           | 1 when the search returned only some of the pool's schedulable runs, 0 when it returned all of them                                                                               |
+| Metric                                                    | Collector      | Labels                                                         | Description                                                                                                                                                                       |
+| --------------------------------------------------------- | -------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spacelift_worker_pool_workers_by_status`                 | `workerstatus` | `worker_pool_id`, `worker_pool_name`, `status`                 | Workers by status: `idle`, `busy`, `drained_idle` (drained and idle) or `drained_busy` (drained and busy)                                                                         |
+| `spacelift_worker_pool_schedulable_runs`                  | `queue`        | `worker_pool_id`, `worker_pool_name`, `state`, `type`, `drift` | Runs waiting for or executing on a worker, by the run's state, type and whether it is a drift detection run; partial when `spacelift_worker_pool_schedulable_runs_truncated` is 1 |
+| `spacelift_worker_pool_schedulable_runs_truncated`        | `queue`        | `worker_pool_id`, `worker_pool_name`                           | 1 when the search returned only some of the pool's schedulable runs, 0 when it returned all of them                                                                               |
+| `spacelift_public_worker_pool_schedulable_runs`           | `publicqueue`  | `state`, `type`, `drift`                                       | As `spacelift_worker_pool_schedulable_runs`, for the account's runs on the public worker pool                                                                                     |
+| `spacelift_public_worker_pool_schedulable_runs_truncated` | `publicqueue`  |                                                                | As `spacelift_worker_pool_schedulable_runs_truncated`, for the public worker pool                                                                                                 |
 
 `spacelift_worker_pool_workers_by_status` breaks the default pool series down by status. Both
 drained statuses carry the `drained_` prefix because `spacelift_worker_pool_workers_drained`
@@ -352,15 +358,20 @@ The `queue` collector reports each private pool's *schedulable* runs: runs waiti
 runs a worker is executing. The `state` label is the run's state, `type` its type as the API spells
 it (such as `TRACKED` or `PROPOSED`), and `drift` is `true` for a drift detection run and `false`
 otherwise. This is not the same set as `spacelift_worker_pool_runs_pending`, which counts only
-waiting runs. Use `runs_pending` for the waiting total and `queue` for the breakdown.
+waiting runs. Use `runs_pending` for the waiting total and `queue` for the breakdown. The
+`publicqueue` collector does the same for the account's runs on the public worker pool, next to
+`spacelift_public_worker_pool_runs_pending`. The search, its total, the `READY` series below and
+the two limits further down apply to both collectors; the public pool's flag is
+`spacelift_public_worker_pool_schedulable_runs_truncated`.
 
 Waiting runs are the `READY` state. `READY` is reported for every pool for each of the types
 `DESTROY`, `PARSE`, `PROPOSED`, `TASK`, `TESTING` and `TRACKED` and both `drift` values, as 0 when
 no such run is waiting, so a query selecting one of them finds a 0 rather than no series. A type
 outside that list, and every other state, appears only while a run is in it. The `READY` series of
 a pool, summed across `type` and `drift`, are its waiting runs, and normally equal
-`spacelift_worker_pool_runs_pending`. The two collectors send separate requests, so a run that is
-queued or picked up between them can make these differ for a scrape.
+`spacelift_worker_pool_runs_pending`, or `spacelift_public_worker_pool_runs_pending` for the public
+pool. The collectors send separate requests, so a run that is queued or picked up between them can
+make these differ for a scrape.
 
 A worker autoscaler that should not scale for drift detection runs can read the waiting runs
 without them:
@@ -368,10 +379,13 @@ without them:
 ```promql
 # Waiting runs per pool, drift detection runs excluded
 sum by (worker_pool_id) (spacelift_worker_pool_schedulable_runs{state="READY", drift="false"})
+
+# The same for the account's runs on the public worker pool
+sum(spacelift_public_worker_pool_schedulable_runs{state="READY", drift="false"})
 ```
 
-Unlike `runs_pending`, this is partial when `spacelift_worker_pool_schedulable_runs_truncated` is 1,
-and absent while the `queue` collector fails.
+Unlike `runs_pending`, this is partial when the pool's `schedulable_runs_truncated` series is 1, and
+absent while its collector fails.
 
 The search ignores `first` and reports `hasNextPage` false regardless, so the collector also asks
 for the search's total (`searchSchedulableRunsSuggestions.filteredCount`) and compares. When fewer
@@ -386,11 +400,12 @@ Two limits apply:
 - That `filteredCount` counts every matched run has only been observed on small queues. If it
   undercounted, a partial result would read as complete.
 
-The collector is one request, so an error in any pool's search fails it for every pool on that
-scrape, as any error does for `workerpools`. A pool whose search or total comes back null without
-an error reports no queue series. On a backend whose schema lacks the search fields, `queue` is
-unsupported: with `--partial-scrapes` it reports `spacelift_scrape_collector_supported` 0, and in
-strict mode it fails the scrape like any other error.
+The `queue` collector is one request, so an error in any pool's search fails it for every pool on
+that scrape, as any error does for `workerpools`. A pool whose search or total comes back null
+without an error reports no queue series, and so does a null public pool. On a backend whose schema
+lacks the search fields, `queue` and `publicqueue` are unsupported: with `--partial-scrapes` they
+report `spacelift_scrape_collector_supported` 0, and in strict mode they fail the scrape like any
+other error.
 
 ## Collector cache TTL
 

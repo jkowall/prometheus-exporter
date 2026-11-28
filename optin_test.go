@@ -65,16 +65,18 @@ func TestNewAccountAllCollectors(t *testing.T) {
 		`spacelift_worker_pool_workers_busy{` + pool + `} 0`,
 		`spacelift_worker_pool_workers_drained{` + pool + `} 0`,
 		`spacelift_worker_pool_schedulable_runs_truncated{` + pool + `} 0`,
+		`spacelift_public_worker_pool_schedulable_runs_truncated 0`,
 	}
 	for _, status := range []string{"busy", "drained_busy", "drained_idle", "idle"} {
 		present = append(present, `spacelift_worker_pool_workers_by_status{status="`+status+`",`+pool+`} 0`)
 	}
 	// A scaler selecting waiting runs of one type and drift value finds a 0
-	// for an empty pool rather than no series.
+	// for an empty pool rather than no series, private or public.
 	for _, runType := range knownRunTypes {
 		for _, drift := range []string{"false", "true"} {
 			present = append(present,
-				`spacelift_worker_pool_schedulable_runs{drift="`+drift+`",state="READY",type="`+runType+`",`+pool+`} 0`)
+				`spacelift_worker_pool_schedulable_runs{drift="`+drift+`",state="READY",type="`+runType+`",`+pool+`} 0`,
+				`spacelift_public_worker_pool_schedulable_runs{drift="`+drift+`",state="READY",type="`+runType+`"} 0`)
 		}
 	}
 	for _, line := range present {
@@ -82,8 +84,10 @@ func TestNewAccountAllCollectors(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", line, output)
 		}
 	}
-	if got := strings.Count(output, "\nspacelift_worker_pool_schedulable_runs{"); got != 12 {
-		t.Errorf("an empty pool has %d schedulable runs series, want only the 12 READY zeros:\n%s", got, output)
+	for _, family := range []string{"spacelift_worker_pool_schedulable_runs", "spacelift_public_worker_pool_schedulable_runs"} {
+		if got := strings.Count(output, "\n"+family+"{"); got != 12 {
+			t.Errorf("an empty pool has %d %s series, want only the 12 READY zeros:\n%s", got, family, output)
+		}
 	}
 
 	absent := []string{
@@ -194,6 +198,12 @@ func TestOptInCollectorFailurePolicy(t *testing.T) {
 			operation:     "PrometheusExporter_Queue",
 			missingFields: []string{"searchSchedulableRuns", "searchSchedulableRunsSuggestions"},
 			onType:        "WorkerPool",
+			gated:         true,
+		},
+		"publicqueue": {
+			operation:     "PrometheusExporter_PublicQueue",
+			missingFields: []string{"searchSchedulableRuns", "searchSchedulableRunsSuggestions"},
+			onType:        "PublicWorkerPool",
 			gated:         true,
 		},
 	}

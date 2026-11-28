@@ -3,7 +3,16 @@
     "publicWorkerPool": {
       "parallelism": 10,
       "busyWorkers": 3,
-      "pendingRuns": 2
+      "pendingRuns": 2,
+      "searchSchedulableRuns": {
+        "edges": [
+          { "node": { "run": { "state": "INITIALIZING", "type": "PROPOSED", "driftDetection": false } } },
+          { "node": { "run": { "state": "READY", "type": "TRACKED", "driftDetection": false } } },
+          { "node": { "run": { "state": "READY", "type": "PROPOSED", "driftDetection": true } } }
+        ],
+        "pageInfo": { "hasNextPage": false }
+      },
+      "searchSchedulableRunsSuggestions": { "filteredCount": 3 }
     },
     "workerPools": [
       {

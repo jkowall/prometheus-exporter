@@ -8,10 +8,11 @@ import (
 	"testing"
 )
 
-// TestQueueWithoutAnAnswer covers the nullable search and total. A pool whose
-// search or total the API returns as null, without an error, must report
-// nothing rather than an empty queue: a truncated=0 series would claim the
-// pool's queue was read in full. The pools after it must still report.
+// TestQueueWithoutAnAnswer covers the nullable search and total, and the
+// nullable public pool. A pool whose search or total the API returns as null,
+// without an error, must report nothing rather than an empty queue: a
+// truncated=0 series would claim the pool's queue was read in full. The
+// private pools after it must still report.
 func TestQueueWithoutAnAnswer(t *testing.T) {
 	for _, test := range []struct {
 		name, operation, response string
@@ -32,6 +33,27 @@ func TestQueueWithoutAnAnswer(t *testing.T) {
 				`spacelift_worker_pool_schedulable_runs_truncated{worker_pool_id="pool-ok",worker_pool_name="ok"} 0`,
 			},
 			absent: []string{"pool-unanswered", "pool-uncounted"},
+		},
+		{
+			name:      "public pool, null search",
+			operation: "PrometheusExporter_PublicQueue",
+			response:  `{"data":{"publicWorkerPool":{"searchSchedulableRuns":null,"searchSchedulableRunsSuggestions":{"filteredCount":0}}}}`,
+			present:   []string{`spacelift_scrape_collector_success{collector="publicqueue"} 1`},
+			absent:    []string{"spacelift_public_worker_pool_schedulable"},
+		},
+		{
+			name:      "public pool, null total",
+			operation: "PrometheusExporter_PublicQueue",
+			response:  `{"data":{"publicWorkerPool":{"searchSchedulableRuns":{"edges":[],"pageInfo":{"hasNextPage":false}},"searchSchedulableRunsSuggestions":null}}}`,
+			present:   []string{`spacelift_scrape_collector_success{collector="publicqueue"} 1`},
+			absent:    []string{"spacelift_public_worker_pool_schedulable"},
+		},
+		{
+			name:      "null public pool",
+			operation: "PrometheusExporter_PublicQueue",
+			response:  `{"data":{"publicWorkerPool":null}}`,
+			present:   []string{`spacelift_scrape_collector_success{collector="publicqueue"} 1`},
+			absent:    []string{"spacelift_public_worker_pool_schedulable"},
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -101,29 +123,20 @@ func queueRun(state, runType string, drift bool) string {
 // knownRunTypes are the run types whose READY series are always present.
 var knownRunTypes = []string{"DESTROY", "PARSE", "PROPOSED", "TASK", "TESTING", "TRACKED"}
 
-// TestQueueCountsDrift pins how runs are split by drift: a drift detection run
-// and a non-drift run of the same state and type are separate series, the
-// READY series of every known type and drift value are present, 0 when no such
-// run is waiting, and other states appear only when a run is in them.
+// TestQueueCountsDrift pins how runs are split by drift, on a private pool and
+// on the public one: a drift detection run and a non-drift run of the same
+// state and type are separate series, the READY series of every known type
+// and drift value are present, 0 when no such run is waiting, and other
+// states appear only when a run is in them.
 func TestQueueCountsDrift(t *testing.T) {
-	edges := []string{
+	edges := `{"edges":[` + strings.Join([]string{
 		queueRun("READY", "TRACKED", false),
 		queueRun("READY", "TRACKED", true),
 		queueRun("READY", "TRACKED", true),
 		queueRun("READY", "PROPOSED", true),
 		queueRun("PLANNING", "TRACKED", true),
-	}
-	stub := newGraphQLStub(t, fixture(t, "saas"))
-	stub.failOperation("PrometheusExporter_Queue", `{"data":{"workerPools":[{"id":"pool","name":"pool",`+
-		`"searchSchedulableRuns":{"edges":[`+strings.Join(edges, ",")+`],"pageInfo":{"hasNextPage":false}},`+
-		`"searchSchedulableRunsSuggestions":{"filteredCount":5}}]}}`)
-
-	got := map[string]float64{}
-	for _, s := range parseSeries(gather(t, stub.allCollectors(t))) {
-		if s.name == "spacelift_worker_pool_schedulable_runs" {
-			got[s.labels["state"]+"/"+s.labels["type"]+"/"+s.labels["drift"]] = s.value
-		}
-	}
+	}, ",") + `],"pageInfo":{"hasNextPage":false}}`
+	const total = `{"filteredCount":5}`
 
 	want := map[string]float64{"PLANNING/TRACKED/true": 1}
 	for _, runType := range knownRunTypes {
@@ -134,33 +147,82 @@ func TestQueueCountsDrift(t *testing.T) {
 	want["READY/TRACKED/true"] = 2
 	want["READY/PROPOSED/true"] = 1
 
-	if !maps.Equal(got, want) {
-		t.Errorf("schedulable runs by state/type/drift = %v, want %v", got, want)
+	for _, test := range []struct {
+		name, operation, response, family string
+	}{
+		{
+			name:      "private pool",
+			operation: "PrometheusExporter_Queue",
+			response: `{"data":{"workerPools":[{"id":"pool","name":"pool",` +
+				`"searchSchedulableRuns":` + edges + `,"searchSchedulableRunsSuggestions":` + total + `}]}}`,
+			family: "spacelift_worker_pool_schedulable_runs",
+		},
+		{
+			name:      "public pool",
+			operation: "PrometheusExporter_PublicQueue",
+			response: `{"data":{"publicWorkerPool":{` +
+				`"searchSchedulableRuns":` + edges + `,"searchSchedulableRunsSuggestions":` + total + `}}}`,
+			family: "spacelift_public_worker_pool_schedulable_runs",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			stub := newGraphQLStub(t, fixture(t, "saas"))
+			stub.failOperation(test.operation, test.response)
+
+			got := map[string]float64{}
+			for _, s := range parseSeries(gather(t, stub.allCollectors(t))) {
+				if s.name == test.family {
+					got[s.labels["state"]+"/"+s.labels["type"]+"/"+s.labels["drift"]] = s.value
+				}
+			}
+
+			if !maps.Equal(got, want) {
+				t.Errorf("%s by state/type/drift = %v, want %v", test.family, got, want)
+			}
+		})
 	}
 }
 
 // TestQueueReadyMatchesRunsPending pins how the READY series relate to the
-// default pool series, for every pool in every shape whose search is complete:
-// READY summed across types and drift values is the pool's waiting runs, which
-// the fixtures answer consistently with spacelift_worker_pool_runs_pending.
+// default pool series, for every pool in every shape whose search is complete,
+// the public pool included: READY summed across types and drift values is the
+// pool's waiting runs, which the fixtures answer consistently with the pool's
+// runs_pending series.
 func TestQueueReadyMatchesRunsPending(t *testing.T) {
+	// The public pool has no labels, so it is keyed as "public".
+	poolOf := func(s series) (string, string, bool) {
+		if name, ok := strings.CutPrefix(s.name, "spacelift_public_worker_pool_"); ok {
+			return "public", name, true
+		}
+		if name, ok := strings.CutPrefix(s.name, "spacelift_worker_pool_"); ok {
+			return s.labels["worker_pool_id"], name, true
+		}
+		return "", "", false
+	}
+
 	for _, shape := range []string{"saas", "self-hosted", "new-account"} {
 		t.Run(shape, func(t *testing.T) {
 			stub := newGraphQLStub(t, fixture(t, shape))
 
 			pending, truncated, ready := map[string]float64{}, map[string]float64{}, map[string]float64{}
 			for _, s := range parseSeries(gather(t, stub.allCollectors(t))) {
-				pool := s.labels["worker_pool_id"]
+				pool, name, ok := poolOf(s)
+				if !ok {
+					continue
+				}
 				switch {
-				case s.name == "spacelift_worker_pool_runs_pending":
+				case name == "runs_pending":
 					pending[pool] = s.value
-				case s.name == "spacelift_worker_pool_schedulable_runs_truncated":
+				case name == "schedulable_runs_truncated":
 					truncated[pool] = s.value
-				case s.name == "spacelift_worker_pool_schedulable_runs" && s.labels["state"] == "READY":
+				case name == "schedulable_runs" && s.labels["state"] == "READY":
 					ready[pool] += s.value
 				}
 			}
 
+			if _, ok := truncated["public"]; !ok {
+				t.Error("no public pool queue to compare")
+			}
 			compared := 0
 			for pool, flag := range truncated {
 				if flag != 0 {
@@ -171,9 +233,31 @@ func TestQueueReadyMatchesRunsPending(t *testing.T) {
 					t.Errorf("pool %s: READY schedulable runs sum to %v, want runs_pending %v", pool, ready[pool], pending[pool])
 				}
 			}
-			if compared == 0 {
-				t.Fatal("no complete pool to compare")
+			if compared < 2 {
+				t.Fatalf("compared %d pools, want a private and the public one", compared)
 			}
 		})
+	}
+}
+
+// TestPublicQueueTruncated pins that the public pool's total is read: two runs
+// returned of three matched must report truncated, which a total read as zero
+// would not. The fixtures' public pools are complete, so their goldens cannot
+// show this.
+func TestPublicQueueTruncated(t *testing.T) {
+	stub := newGraphQLStub(t, fixture(t, "saas"))
+	stub.failOperation("PrometheusExporter_PublicQueue", `{"data":{"publicWorkerPool":{"searchSchedulableRuns":{"edges":[`+
+		queueRun("READY", "TRACKED", false)+`,`+queueRun("READY", "TRACKED", false)+`],`+
+		`"pageInfo":{"hasNextPage":false}},"searchSchedulableRunsSuggestions":{"filteredCount":3}}}}`)
+
+	output := gather(t, stub.allCollectors(t))
+
+	for _, want := range []string{
+		`spacelift_public_worker_pool_schedulable_runs{drift="false",state="READY",type="TRACKED"} 2`,
+		`spacelift_public_worker_pool_schedulable_runs_truncated 1`,
+	} {
+		if !strings.Contains(output, want) {
+			t.Errorf("missing %q in:\n%s", want, output)
+		}
 	}
 }
