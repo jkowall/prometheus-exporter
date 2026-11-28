@@ -6,9 +6,9 @@
       "pendingRuns": 2,
       "searchSchedulableRuns": {
         "edges": [
-          { "node": { "run": { "state": "INITIALIZING", "type": "PROPOSED", "driftDetection": false } } },
-          { "node": { "run": { "state": "READY", "type": "TRACKED", "driftDetection": false } } },
-          { "node": { "run": { "state": "READY", "type": "PROPOSED", "driftDetection": true } } }
+          { "node": { "run": { "createdAt": 1752700500, "state": "INITIALIZING", "type": "PROPOSED", "driftDetection": false } } },
+          { "node": { "run": { "createdAt": 1752700600, "state": "READY", "type": "TRACKED", "driftDetection": false } } },
+          { "node": { "run": { "createdAt": 1752700700, "state": "READY", "type": "PROPOSED", "driftDetection": true } } }
         ],
         "pageInfo": { "hasNextPage": false }
       },
@@ -30,10 +30,10 @@
         ],
         "searchSchedulableRuns": {
           "edges": [
-            { "node": { "run": { "state": "PLANNING", "type": "TRACKED", "driftDetection": false } } },
-            { "node": { "run": { "state": "READY", "type": "PROPOSED", "driftDetection": true } } },
-            { "node": { "run": { "state": "READY", "type": "PROPOSED", "driftDetection": false } } },
-            { "node": { "run": { "state": "READY", "type": "TRACKED", "driftDetection": false } } }
+            { "node": { "run": { "createdAt": 1752700000, "state": "PLANNING", "type": "TRACKED", "driftDetection": false } } },
+            { "node": { "run": { "createdAt": 1752700100, "state": "READY", "type": "PROPOSED", "driftDetection": true } } },
+            { "node": { "run": { "createdAt": 1752700200, "state": "READY", "type": "PROPOSED", "driftDetection": false } } },
+            { "node": { "run": { "createdAt": 1752700300, "state": "READY", "type": "TRACKED", "driftDetection": false } } }
           ],
           "pageInfo": { "hasNextPage": false }
         },
@@ -51,7 +51,7 @@
         ],
         "searchSchedulableRuns": {
           "edges": [
-            { "node": { "run": { "state": "PLANNING", "type": "TRACKED", "driftDetection": true } } }
+            { "node": { "run": { "createdAt": 1752700400, "state": "PLANNING", "type": "TRACKED", "driftDetection": true } } }
           ],
           "pageInfo": { "hasNextPage": false }
         },

@@ -19,9 +19,9 @@
         ],
         "searchSchedulableRuns": {
           "edges": [
-            { "node": { "run": { "state": "APPLYING", "type": "TRACKED", "driftDetection": false } } },
-            { "node": { "run": { "state": "PLANNING", "type": "PROPOSED", "driftDetection": true } } },
-            { "node": { "run": { "state": "READY", "type": "TRACKED", "driftDetection": false } } }
+            { "node": { "run": { "createdAt": 1752700000, "state": "APPLYING", "type": "TRACKED", "driftDetection": false } } },
+            { "node": { "run": { "createdAt": 1752700100, "state": "PLANNING", "type": "PROPOSED", "driftDetection": true } } },
+            { "node": { "run": { "createdAt": 1752700200, "state": "READY", "type": "TRACKED", "driftDetection": false } } }
           ],
           "pageInfo": { "hasNextPage": false }
         },

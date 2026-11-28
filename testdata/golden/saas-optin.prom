@@ -1,3 +1,6 @@
+# HELP spacelift_public_worker_pool_oldest_schedulable_run_created_timestamp_seconds The Unix creation time of the oldest run waiting for or executing on a worker in the public worker pool for this account, absent when there is none or when the search returned only some of them
+# TYPE spacelift_public_worker_pool_oldest_schedulable_run_created_timestamp_seconds gauge
+spacelift_public_worker_pool_oldest_schedulable_run_created_timestamp_seconds 1.7527005e+09
 # HELP spacelift_public_worker_pool_schedulable_runs The number of runs waiting for or executing on a worker in the public worker pool for this account, by the run's state, type and whether it is a drift detection run; READY is reported for every known type and drift value, 0 when no such run is waiting; partial when spacelift_public_worker_pool_schedulable_runs_truncated is 1
 # TYPE spacelift_public_worker_pool_schedulable_runs gauge
 spacelift_public_worker_pool_schedulable_runs{drift="false",state="INITIALIZING",type="PROPOSED"} 1
@@ -13,9 +16,12 @@ spacelift_public_worker_pool_schedulable_runs{drift="true",state="READY",type="P
 spacelift_public_worker_pool_schedulable_runs{drift="true",state="READY",type="TASK"} 0
 spacelift_public_worker_pool_schedulable_runs{drift="true",state="READY",type="TESTING"} 0
 spacelift_public_worker_pool_schedulable_runs{drift="true",state="READY",type="TRACKED"} 0
-# HELP spacelift_public_worker_pool_schedulable_runs_truncated Whether the search returned only some of the schedulable runs in the public worker pool for this account (1), so the by-state counts are partial, or all of them (0)
+# HELP spacelift_public_worker_pool_schedulable_runs_truncated Whether the search returned only some of the schedulable runs in the public worker pool for this account (1), so the by-state counts are partial and the oldest-run time is withheld, or all of them (0)
 # TYPE spacelift_public_worker_pool_schedulable_runs_truncated gauge
 spacelift_public_worker_pool_schedulable_runs_truncated 0
+# HELP spacelift_worker_pool_oldest_schedulable_run_created_timestamp_seconds The Unix creation time of the oldest run waiting for or executing on a worker in a worker pool, absent when there is none or when the search returned only some of them
+# TYPE spacelift_worker_pool_oldest_schedulable_run_created_timestamp_seconds gauge
+spacelift_worker_pool_oldest_schedulable_run_created_timestamp_seconds{worker_pool_id="01HQZXA1B2C3D4E5F6G7H8J9K0",worker_pool_name="staging"} 1.7527004e+09
 # HELP spacelift_worker_pool_schedulable_runs The number of runs waiting for or executing on a worker in a worker pool, by the run's state, type and whether it is a drift detection run; READY is reported for every known type and drift value, 0 when no such run is waiting; partial when spacelift_worker_pool_schedulable_runs_truncated is 1
 # TYPE spacelift_worker_pool_schedulable_runs gauge
 spacelift_worker_pool_schedulable_runs{drift="false",state="PLANNING",type="TRACKED",worker_pool_id="01HQZX9K7P2M3N4Q5R6S7T8U9V",worker_pool_name="production"} 1
@@ -44,7 +50,7 @@ spacelift_worker_pool_schedulable_runs{drift="true",state="READY",type="TESTING"
 spacelift_worker_pool_schedulable_runs{drift="true",state="READY",type="TESTING",worker_pool_id="01HQZXA1B2C3D4E5F6G7H8J9K0",worker_pool_name="staging"} 0
 spacelift_worker_pool_schedulable_runs{drift="true",state="READY",type="TRACKED",worker_pool_id="01HQZX9K7P2M3N4Q5R6S7T8U9V",worker_pool_name="production"} 0
 spacelift_worker_pool_schedulable_runs{drift="true",state="READY",type="TRACKED",worker_pool_id="01HQZXA1B2C3D4E5F6G7H8J9K0",worker_pool_name="staging"} 0
-# HELP spacelift_worker_pool_schedulable_runs_truncated Whether the search returned only some of the schedulable runs in a worker pool (1), so the by-state counts are partial, or all of them (0)
+# HELP spacelift_worker_pool_schedulable_runs_truncated Whether the search returned only some of the schedulable runs in a worker pool (1), so the by-state counts are partial and the oldest-run time is withheld, or all of them (0)
 # TYPE spacelift_worker_pool_schedulable_runs_truncated gauge
 spacelift_worker_pool_schedulable_runs_truncated{worker_pool_id="01HQZX9K7P2M3N4Q5R6S7T8U9V",worker_pool_name="production"} 1
 spacelift_worker_pool_schedulable_runs_truncated{worker_pool_id="01HQZXA1B2C3D4E5F6G7H8J9K0",worker_pool_name="staging"} 0

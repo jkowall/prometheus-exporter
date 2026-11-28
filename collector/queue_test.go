@@ -47,13 +47,16 @@ func readyWith(before []runCount, ready map[runKey]int) []runCount {
 }
 
 func TestSummarizeQueue(t *testing.T) {
+	int64p := func(v int64) *int64 { return &v }
+
 	// A drift detection run and a non-drift run of the same state and type
-	// are counted apart.
+	// are counted apart. The oldest run is neither the first nor the last
+	// edge.
 	const mixed = `{"edges":[
-		{"node":{"run":{"state":"READY","type":"TRACKED","driftDetection":false}}},
-		{"node":{"run":{"state":"PLANNING","type":"PROPOSED","driftDetection":true}}},
-		{"node":{"run":{"state":"READY","type":"TRACKED","driftDetection":true}}},
-		{"node":{"run":{"state":"READY","type":"PROPOSED","driftDetection":true}}}
+		{"node":{"run":{"createdAt":300,"state":"READY","type":"TRACKED","driftDetection":false}}},
+		{"node":{"run":{"createdAt":100,"state":"PLANNING","type":"PROPOSED","driftDetection":true}}},
+		{"node":{"run":{"createdAt":200,"state":"READY","type":"TRACKED","driftDetection":true}}},
+		{"node":{"run":{"createdAt":400,"state":"READY","type":"PROPOSED","driftDetection":true}}}
 	],"pageInfo":{"hasNextPage":false}}`
 	mixedCounts := readyWith(
 		[]runCount{{runKey: runKey{state: "PLANNING", runType: "PROPOSED", drift: true}, count: 1}},
@@ -72,18 +75,18 @@ func TestSummarizeQueue(t *testing.T) {
 		{
 			// Every READY type and drift value is reported as 0, so a
 			// scaler selecting one series never finds it missing.
-			name: "empty: READY zeros",
+			name: "empty: READY zeros, no oldest",
 			page: `{"edges":[],"pageInfo":{"hasNextPage":false}}`,
 			want: queueSummary{counts: readyZeros},
 		},
 		{
-			name:  "complete",
+			name:  "complete: oldest found whatever the order",
 			page:  mixed,
 			total: 4,
-			want:  queueSummary{counts: mixedCounts},
+			want:  queueSummary{counts: mixedCounts, oldest: int64p(100)},
 		},
 		{
-			name:  "one short: truncated",
+			name:  "one short: truncated, oldest withheld",
 			page:  mixed,
 			total: 5,
 			want:  queueSummary{counts: mixedCounts, truncated: true},
@@ -91,14 +94,14 @@ func TestSummarizeQueue(t *testing.T) {
 		{
 			// The search reports hasNextPage false regardless, so only the
 			// total says that runs are missing.
-			name:  "partial with hasNextPage false: truncated",
+			name:  "partial with hasNextPage false: truncated, oldest withheld",
 			page:  mixed,
 			total: 750,
 			want:  queueSummary{counts: mixedCounts, truncated: true},
 		},
 		{
-			name:  "partial by hasNextPage alone",
-			page:  `{"edges":[{"node":{"run":{"state":"READY","type":"TRACKED","driftDetection":false}}}],"pageInfo":{"hasNextPage":true}}`,
+			name:  "partial by hasNextPage alone: oldest withheld",
+			page:  `{"edges":[{"node":{"run":{"createdAt":100,"state":"READY","type":"TRACKED","driftDetection":false}}}],"pageInfo":{"hasNextPage":true}}`,
 			total: 1,
 			want: queueSummary{
 				counts:    readyWith(nil, map[runKey]int{{state: "READY", runType: "TRACKED", drift: false}: 1}),
@@ -112,21 +115,21 @@ func TestSummarizeQueue(t *testing.T) {
 			name:  "more returned than counted",
 			page:  mixed,
 			total: 3,
-			want:  queueSummary{counts: mixedCounts},
+			want:  queueSummary{counts: mixedCounts, oldest: int64p(100)},
 		},
 		{
 			// A type outside the known set is reported when returned, in
 			// order, and its other drift value is not zero-filled.
 			name: "unknown type",
 			page: `{"edges":[
-				{"node":{"run":{"state":"READY","type":"FUTURE_TYPE","driftDetection":true}}}
+				{"node":{"run":{"createdAt":100,"state":"READY","type":"FUTURE_TYPE","driftDetection":true}}}
 			],"pageInfo":{"hasNextPage":false}}`,
 			total: 1,
 			want: queueSummary{counts: slices.Concat(
 				readyZeros[:2],
 				[]runCount{{runKey: runKey{state: "READY", runType: "FUTURE_TYPE", drift: true}, count: 1}},
 				readyZeros[2:],
-			)},
+			), oldest: int64p(100)},
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
