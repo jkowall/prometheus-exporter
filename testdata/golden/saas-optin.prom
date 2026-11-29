@@ -10,7 +10,7 @@ spacelift_stack_info{space_id="production-01HQZXC1B2C3D4E5F6G7H8J9K0",stack_id="
 spacelift_stack_info{space_id="root",stack_id="prod-network",stack_name="Production network"} 1
 spacelift_stack_info{space_id="root",stack_id="sandbox",stack_name="Sandbox"} 1
 spacelift_stack_info{space_id="staging-01HQZXD1B2C3D4E5F6G7H8J9K0",stack_id="staging-app",stack_name="Staging app"} 1
-# HELP spacelift_stack_locked Whether the stack is locked by a user (1) or not (0)
+# HELP spacelift_stack_locked Whether the stack is locked (1) or not (0)
 # TYPE spacelift_stack_locked gauge
 spacelift_stack_locked{stack_id="prod-database"} 1
 spacelift_stack_locked{stack_id="prod-network"} 0

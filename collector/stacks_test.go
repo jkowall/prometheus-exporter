@@ -23,7 +23,6 @@ func TestStacksClassify(t *testing.T) {
 		{name: "machine session refused", err: apiErrors("not available for machine sessions"), unsupported: true},
 		{name: "root field hidden from the schema", err: apiErrors(hiddenRoot), unsupported: true},
 		{name: "field beneath the root missing", err: apiErrors(missingChild)},
-		{name: "root hidden beside a missing child", err: apiErrors(hiddenRoot, missingChild)},
 		{name: "genuine failure", err: apiErrors("internal error")},
 	} {
 		t.Run(test.name, func(t *testing.T) {

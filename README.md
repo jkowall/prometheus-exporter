@@ -23,8 +23,8 @@ the format `https://<account>.app.spacelift.io`, for example `https://my-account
 `usage` and `metrics` to non-machine keys; on such a release, run the exporter with an admin user's
 key or with `--partial-scrapes`, which serves the private worker pool metrics and reports the
 restricted collectors as unsupported (see below). The opt-in `stacks` collector does not work with
-a machine-user key on any release, SaaS included; keys created in the UI are not machine users (see
-[Sizing `stacks`](#sizing-stacks)).
+a key whose `isMachineUser` flag is set, on any release, SaaS included; keys created in the UI never
+set it (see [Sizing `stacks`](#sizing-stacks)).
 
 #### OIDC API keys with rotating secrets
 
@@ -332,7 +332,7 @@ warning at startup when an opt-in collector is enabled without `--partial-scrape
 | `spacelift_stack_state`                       | `stacks`       | `stack_id`, `state`                            | Always 1, with the stack's current state as the API reports it, such as `FINISHED` or `FAILED`            |
 | `spacelift_stack_state_set_timestamp_seconds` | `stacks`       | `stack_id`                                     | When the stack entered its current state; absent when the API reports no time for the current state       |
 | `spacelift_stack_disabled`                    | `stacks`       | `stack_id`                                     | Whether the stack is disabled (1) or not (0)                                                              |
-| `spacelift_stack_locked`                      | `stacks`       | `stack_id`                                     | Whether the stack is locked by a user (1) or not (0); the user is not exported                            |
+| `spacelift_stack_locked`                      | `stacks`       | `stack_id`                                     | Whether the stack is locked (1) or not (0); the lock owner is not exported                                |
 
 `spacelift_worker_pool_workers_by_status` breaks the default pool series down by status. Both
 drained statuses carry the `drained_` prefix because `spacelift_worker_pool_workers_drained`
@@ -356,25 +356,32 @@ spacelift_worker_pool_workers_by_status{status="drained_busy"} > 0
 
 `stacks` is experimental: its metric names and labels may change in a later release.
 
-`stacks` does not work with a machine-user API key. Keys created in the Spacelift UI are never
-machine users, since the UI has no such option, so this only affects a key created through the
-GraphQL `apiKeyCreate` mutation with `machine: true`. To check a key, query
-`apiKey(id: "<key ID>") { isMachineUser }`. The API refuses the root `stacks` field to machine-user
-keys on every release, SaaS included: current releases answer "not available for machine
-sessions", and releases from before April 2026 leave the field out of such a key's schema.
-Either way the collector reports `spacelift_scrape_collector_supported{collector="stacks"} 0`
-instead of failing, and serves no stack series. The listing also covers only the spaces the key
-can read.
+`stacks` does not work with an API key whose `isMachineUser` flag is set. That flag is narrower
+than the Spacelift documentation's use of "machine users" for organization API keys: keys created in
+the UI or with the Terraform provider never set it, so they work. Only a key created through the
+GraphQL `apiKeyCreate` mutation with `machine: true` sets it. The UI does not show the flag; a space
+admin can read it with `apiKey(id: "<key ID>") { isMachineUser }`. The API refuses the root `stacks`
+field to such keys on every release, SaaS included: current releases answer "not available for
+machine sessions", and releases built before late April 2026 leave the field out of the key's
+schema. Either way the collector reports `spacelift_scrape_collector_supported{collector="stacks"} 0`
+rather than a failure and serves no stack series, which is why the collector alert below checks
+`supported` as well as `success`.
+
+The listing holds the stacks, not modules, in the spaces the key can read, plus any stacks in the
+legacy space that Stack Access policies grant it.
 
 Each request lists all stacks the API key can read, in one response that grows with the number of
 stacks. Without a cache, the formula in [Scrape interval and API load](#scrape-interval-and-api-load)
 counts full listings: a 15s interval behind an HA pair is 11,520 a day, and a 60s interval from one
 scraper is 1,440.
 
-Set `--collector.stacks.cache-ttl` (see [Collector cache TTL](#collector-cache-ttl)). The exporter
-then lists stacks at most once per TTL, however often and by however many scrapers it is scraped: a
-5m TTL is at most 288 listings a day. Stack series can then be up to one TTL old, so an alert on a
-stack's state fires up to one TTL later. Pick the longest TTL that your alerting tolerates.
+Set `--collector.stacks.cache-ttl` (see [Collector cache TTL](#collector-cache-ttl)). While listings
+succeed, the exporter then lists stacks at most once per TTL, however often and by however many
+scrapers it is scraped: a 5m TTL is at most 288 listings a day. A failed listing is retried after 30
+seconds, or the TTL if that is shorter, so a listing that keeps failing runs up to 2,880 times a day,
+and one that times out is retried on every scrape (see below). Stack series can be up to one TTL old,
+plus the time the listing took, so an alert on a stack's state fires that much later. Pick the
+longest TTL that your alerting tolerates.
 
 The cache bounds the request rate, not the request's latency. A scrape that refreshes the cache, and
 every scrape that arrives while that refresh is in flight, waits for it, and the exporter answers
@@ -393,7 +400,7 @@ and failures cannot reach the default metrics:
 
 ```shell
 # Plus the usual API endpoint and key flags.
-spacelift-promex serve --scrape-timeout=25s --partial-scrapes \
+spacelift-promex serve --scrape-timeout=25s \
   --collector.stacks --collector.stacks.cache-ttl=5m \
   --no-collector.publicworkerpool --no-collector.workerpools \
   --no-collector.usage --no-collector.aggregates
@@ -408,8 +415,10 @@ scrape_configs:
       - targets: ["spacelift-promex-stacks:9953"]
 ```
 
-`--partial-scrapes` changes nothing with a single collector enabled; it only keeps the startup
-warning about opt-in collectors quiet.
+The exporter warns at startup that `stacks` runs without `--partial-scrapes`. With no other
+collector on this instance there are no default metrics for partial scrapes to protect, and strict
+mode logs an unsupported result at error level, where partial mode logs a refused key only at debug
+level.
 
 Each stack has one `spacelift_stack_info`, `spacelift_stack_state`, `spacelift_stack_disabled` and
 `spacelift_stack_locked` series, plus `spacelift_stack_state_set_timestamp_seconds` when the API
@@ -432,8 +441,8 @@ collector that succeeds, its families are missing from the scrape; otherwise the
 down. A cache does not hide this, because a failed refresh is served as a failure rather than as the
 previous listing. An alert on a stack's state therefore resolves on every failed or timed-out
 `stacks` request and fires again on the next good one. Hold it with `keep_firing_for` (Prometheus
-2.42 or later), and alert on the collector separately, through its health series or, when the
-target is down, `up`:
+2.42 or later), and alert on the collector separately: on `success` for a failure, on `supported`
+for a key or release that cannot read stacks, and on `up` when the target is down:
 
 ```yaml
 groups:
@@ -447,13 +456,16 @@ groups:
       - alert: SpaceliftStacksCollectorFailing
         expr: |
           spacelift_scrape_collector_success{collector="stacks"} == 0
+            or spacelift_scrape_collector_supported{collector="stacks"} == 0
             or up{job="spacelift-stacks"} == 0
         for: 5m
 ```
 
 To check that the listing is complete, compare `count(spacelift_stack_state)` with
-`sum(spacelift_current_stacks_count_by_state)` from the default `aggregates` collector. Both depend
-on what the API key can read, and whether they always count the same stacks has not been verified.
+`sum(spacelift_current_stacks_count_by_state)` from the default `aggregates` collector. They will not
+always match: the count leaves out stacks that are being deleted and stacks granted only through
+Stack Access policies, which the listing includes. A gap larger than those explain points at an
+incomplete listing.
 
 ## Collector cache TTL
 

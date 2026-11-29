@@ -177,8 +177,8 @@ func TestOptInCollectorFailurePolicy(t *testing.T) {
 		// missingField, on type onType, is a field the document selects;
 		// gated is whether the collector declares it in VersionGatedFields.
 		// workerstatus declares none, so a schema without busy fails it.
-		// stacks declares its root field, which releases before April 2026
-		// hide from machine-user API keys.
+		// stacks declares its root field, which releases built before late
+		// April 2026 hide from API keys with isMachineUser set.
 		missingField, onType string
 		gated                bool
 	}{

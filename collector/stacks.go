@@ -49,7 +49,7 @@ func NewStacks() Collector {
 			nil),
 		locked: prometheus.NewDesc(
 			"spacelift_stack_locked",
-			"Whether the stack is locked by a user (1) or not (0)",
+			"Whether the stack is locked (1) or not (0)",
 			id,
 			nil),
 	}
@@ -57,13 +57,15 @@ func NewStacks() Collector {
 
 func (c *stacks) Name() string { return "stacks" }
 
-// VersionGatedFields declares the root stacks field. The API refuses it to a
-// machine-user API key: current releases answer "not available for machine
-// sessions", which classify already reads as unsupported, but releases before
-// April 2026 left the field out of such a session's schema altogether, so
-// those answer "Cannot query field" for it. Declaring it makes both read as
-// unsupported. The fields beneath it are not declared, so a schema lacking
-// one of them still fails the collector.
+// VersionGatedFields declares the root stacks field. The API refuses it to an
+// API key with isMachineUser set: current releases answer "not available for
+// machine sessions", which classify already reads as unsupported, but releases
+// built before late April 2026 left the field out of such a session's schema
+// altogether, so those answer "Cannot query field" for it. Declaring it makes
+// both read as unsupported. The fields beneath it are not declared, so a
+// schema lacking one of them still fails the collector. classify matches a
+// missing field by name, not by type, so this holds only while the document
+// selects no nested field that is also named stacks.
 func (c *stacks) VersionGatedFields() []string { return []string{"stacks"} }
 
 func (c *stacks) Describe(ch chan<- *prometheus.Desc) {
@@ -82,8 +84,8 @@ type stacksQuery struct {
 		State      string `graphql:"state"`
 		StateSetAt *int64 `graphql:"stateSetAt"`
 		IsDisabled bool   `graphql:"isDisabled"`
-		// LockedBy is read only for whether it is set. It names a user, so
-		// it never becomes a label.
+		// LockedBy is read only for whether it is set. It names whoever holds
+		// the lock, a user or an API key, so it never becomes a label.
 		LockedBy *string `graphql:"lockedBy"`
 	} `graphql:"stacks"`
 }
