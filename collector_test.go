@@ -200,6 +200,7 @@ func TestQueryShape(t *testing.T) {
 		"PrometheusExporter_AccountMetrics":   `query PrometheusExporter_AccountMetrics{metrics{maxStackSizeByResourceCount{value,labels},resourcesCountByVendor{value,labels},driftDetectionCoverage{value,labels},runsScheduledForTermination{totalCount}}}`,
 		"PrometheusExporter_Queue":            `query PrometheusExporter_Queue($input:SearchInput!$total:SearchSuggestionsInput!){workerPools{id,name,searchSchedulableRuns(input:$input){edges{node{run{createdAt}}},pageInfo{hasNextPage}},searchSchedulableRunsSuggestions(input:$total){filteredCount}}}`,
 		"PrometheusExporter_PublicQueue":      `query PrometheusExporter_PublicQueue($input:SearchInput!$total:SearchSuggestionsInput!){publicWorkerPool{searchSchedulableRuns(input:$input){edges{node{run{createdAt}}},pageInfo{hasNextPage}},searchSchedulableRunsSuggestions(input:$total){filteredCount}}}`,
+		"PrometheusExporter_Stacks":           `query PrometheusExporter_Stacks{stacks{id,name,space,state,stateSetAt,isDisabled,lockedBy}}`,
 	}
 
 	seen := map[string]string{}

@@ -87,6 +87,11 @@ func TestNewAccountAllCollectors(t *testing.T) {
 		"spacelift_current_resources_count_by_vendor{",
 		"spacelift_worker_pool_oldest_pending_run_created_timestamp_seconds{",
 		"spacelift_public_worker_pool_oldest_pending_run_created_timestamp_seconds ",
+		"spacelift_stack_info{",
+		"spacelift_stack_state{",
+		"spacelift_stack_state_set_timestamp_seconds{",
+		"spacelift_stack_disabled{",
+		"spacelift_stack_locked{",
 	}
 	for _, series := range absent {
 		if strings.Contains(output, series) {
@@ -190,6 +195,9 @@ func TestOptInCollectorFailurePolicy(t *testing.T) {
 		"accountmetrics": {operation: "PrometheusExporter_AccountMetrics", missingField: "runsScheduledForTermination", onType: "SpaceliftMetrics", gated: true},
 		"queue":          {operation: "PrometheusExporter_Queue", missingField: "searchSchedulableRuns", onType: "WorkerPool", gated: true},
 		"publicqueue":    {operation: "PrometheusExporter_PublicQueue", missingField: "searchSchedulableRunsSuggestions", onType: "PublicWorkerPool", gated: true},
+		// stacks declares its root field, which releases built before late
+		// April 2026 hide from API keys with isMachineUser set.
+		"stacks": {operation: "PrometheusExporter_Stacks", missingField: "stacks", onType: "Query", gated: true},
 	}
 
 	for _, spec := range collectorSpecs {
