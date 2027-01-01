@@ -1,3 +1,18 @@
+# HELP spacelift_current_max_stack_resources The number of resources in the stack that has the most
+# TYPE spacelift_current_max_stack_resources gauge
+spacelift_current_max_stack_resources 611
+# HELP spacelift_current_resources_count_by_vendor The number of resources grouped by the vendor of the stack that manages them
+# TYPE spacelift_current_resources_count_by_vendor gauge
+spacelift_current_resources_count_by_vendor{vendor="Kubernetes"} 64
+spacelift_current_resources_count_by_vendor{vendor="OpenTofu"} 322
+spacelift_current_resources_count_by_vendor{vendor="Terraform"} 1530
+# HELP spacelift_current_runs_scheduled_for_termination The number of unfinished runs that Spacelift will soon terminate because of their age
+# TYPE spacelift_current_runs_scheduled_for_termination gauge
+spacelift_current_runs_scheduled_for_termination 3
+# HELP spacelift_current_stacks_count_by_drift_detection The number of stacks with drift detection enabled and disabled
+# TYPE spacelift_current_stacks_count_by_drift_detection gauge
+spacelift_current_stacks_count_by_drift_detection{drift_detection="disabled"} 42
+spacelift_current_stacks_count_by_drift_detection{drift_detection="enabled"} 96
 # HELP spacelift_worker_pool_workers_by_status The number of workers in a worker pool by status: idle, busy, drained_idle or drained_busy
 # TYPE spacelift_worker_pool_workers_by_status gauge
 spacelift_worker_pool_workers_by_status{status="busy",worker_pool_id="01HQZX9K7P2M3N4Q5R6S7T8U9V",worker_pool_name="production"} 3

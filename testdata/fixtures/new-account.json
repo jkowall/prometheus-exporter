@@ -26,7 +26,14 @@
       "resourcesCountByDrift": [],
       "avgStackSizeByResourceCount": [],
       "averageRunDuration": [],
-      "medianRunDuration": []
+      "medianRunDuration": [],
+      "maxStackSizeByResourceCount": [{ "value": 0, "labels": [] }],
+      "resourcesCountByVendor": [],
+      "driftDetectionCoverage": [
+        { "value": 0, "labels": ["enabled"] },
+        { "value": 0, "labels": ["disabled"] }
+      ],
+      "runsScheduledForTermination": { "totalCount": 0 }
     }
   }
 }

@@ -29,7 +29,14 @@
       "resourcesCountByDrift": [{ "value": 340, "labels": ["IN_SYNC"] }],
       "avgStackSizeByResourceCount": [{ "value": 28, "labels": [] }],
       "averageRunDuration": [{ "value": 95000000000, "labels": [] }],
-      "medianRunDuration": [{ "value": 88000000000, "labels": [] }]
+      "medianRunDuration": [{ "value": 88000000000, "labels": [] }],
+      "maxStackSizeByResourceCount": [{ "value": 120, "labels": [] }],
+      "resourcesCountByVendor": [{ "value": 340, "labels": ["Terraform"] }],
+      "driftDetectionCoverage": [
+        { "value": 0, "labels": ["enabled"] },
+        { "value": 12, "labels": ["disabled"] }
+      ],
+      "runsScheduledForTermination": { "totalCount": 0 }
     }
   }
 }

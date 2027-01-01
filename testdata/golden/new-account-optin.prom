@@ -1,3 +1,13 @@
+# HELP spacelift_current_max_stack_resources The number of resources in the stack that has the most
+# TYPE spacelift_current_max_stack_resources gauge
+spacelift_current_max_stack_resources 0
+# HELP spacelift_current_runs_scheduled_for_termination The number of unfinished runs that Spacelift will soon terminate because of their age
+# TYPE spacelift_current_runs_scheduled_for_termination gauge
+spacelift_current_runs_scheduled_for_termination 0
+# HELP spacelift_current_stacks_count_by_drift_detection The number of stacks with drift detection enabled and disabled
+# TYPE spacelift_current_stacks_count_by_drift_detection gauge
+spacelift_current_stacks_count_by_drift_detection{drift_detection="disabled"} 0
+spacelift_current_stacks_count_by_drift_detection{drift_detection="enabled"} 0
 # HELP spacelift_worker_pool_workers_by_status The number of workers in a worker pool by status: idle, busy, drained_idle or drained_busy
 # TYPE spacelift_worker_pool_workers_by_status gauge
 spacelift_worker_pool_workers_by_status{status="busy",worker_pool_id="01HQZXE1B2C3D4E5F6G7H8J9K0",worker_pool_name="first-pool"} 0
