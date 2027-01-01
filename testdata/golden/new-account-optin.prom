@@ -8,6 +8,12 @@ spacelift_current_runs_scheduled_for_termination 0
 # TYPE spacelift_current_stacks_count_by_drift_detection gauge
 spacelift_current_stacks_count_by_drift_detection{drift_detection="disabled"} 0
 spacelift_current_stacks_count_by_drift_detection{drift_detection="enabled"} 0
+# HELP spacelift_public_worker_pool_pending_runs_truncated Whether the API returned only some of the runs ready to start in the public worker pool for this account (1), so the oldest one is unknown, or all of them (0)
+# TYPE spacelift_public_worker_pool_pending_runs_truncated gauge
+spacelift_public_worker_pool_pending_runs_truncated 0
+# HELP spacelift_worker_pool_pending_runs_truncated Whether the API returned only some of the runs ready to start in a worker pool (1), so the oldest one is unknown, or all of them (0)
+# TYPE spacelift_worker_pool_pending_runs_truncated gauge
+spacelift_worker_pool_pending_runs_truncated{worker_pool_id="01HQZXE1B2C3D4E5F6G7H8J9K0",worker_pool_name="first-pool"} 0
 # HELP spacelift_worker_pool_workers_by_status The number of workers in a worker pool by status: idle, busy, drained_idle or drained_busy
 # TYPE spacelift_worker_pool_workers_by_status gauge
 spacelift_worker_pool_workers_by_status{status="busy",worker_pool_id="01HQZXE1B2C3D4E5F6G7H8J9K0",worker_pool_name="first-pool"} 0

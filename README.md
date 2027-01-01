@@ -179,6 +179,10 @@ OPTIONS:
    --collector.workerstatus.cache-ttl duration      Serve the workerstatus collector's last result for this long instead of querying the API on every scrape. A failure is retried after at most 30s, or this duration if shorter, and a request cut short by --scrape-timeout is not kept. 0 queries on every scrape (default: 0s) [$SPACELIFT_PROMEX_COLLECTOR_WORKERSTATUS_CACHE_TTL]
    --[no-]collector.accountmetrics   Enable the accountmetrics collector (default: false) [$SPACELIFT_PROMEX_COLLECTOR_ACCOUNTMETRICS]
    --collector.accountmetrics.cache-ttl duration    Serve the accountmetrics collector's last result for this long instead of querying the API on every scrape. A failure is retried after at most 30s, or this duration if shorter, and a request cut short by --scrape-timeout is not kept. 0 queries on every scrape (default: 0s) [$SPACELIFT_PROMEX_COLLECTOR_ACCOUNTMETRICS_CACHE_TTL]
+   --[no-]collector.queue            Enable the queue collector (default: false) [$SPACELIFT_PROMEX_COLLECTOR_QUEUE]
+   --collector.queue.cache-ttl duration             Serve the queue collector's last result for this long instead of querying the API on every scrape. A failure is retried after at most 30s, or this duration if shorter, and a request cut short by --scrape-timeout is not kept. 0 queries on every scrape (default: 0s) [$SPACELIFT_PROMEX_COLLECTOR_QUEUE_CACHE_TTL]
+   --[no-]collector.publicqueue      Enable the publicqueue collector (default: false) [$SPACELIFT_PROMEX_COLLECTOR_PUBLICQUEUE]
+   --collector.publicqueue.cache-ttl duration       Serve the publicqueue collector's last result for this long instead of querying the API on every scrape. A failure is retried after at most 30s, or this duration if shorter, and a request cut short by --scrape-timeout is not kept. 0 queries on every scrape (default: 0s) [$SPACELIFT_PROMEX_COLLECTOR_PUBLICQUEUE_CACHE_TTL]
 ```
 
 ## Version
@@ -241,6 +245,8 @@ What each collector serves:
 | `aggregates`       | Account-wide stack counts by state, resource drift, average stack size and run-duration stats |
 | `workerstatus`     | Opt-in: per-pool worker counts by status, listing every worker again                          |
 | `accountmetrics`   | Opt-in: largest stack, resources by vendor, drift detection coverage, expiring runs           |
+| `queue`            | Opt-in: when the oldest run waiting for each private pool was created                         |
+| `publicqueue`      | Opt-in: the same for the public worker pool                                                   |
 
 Worker pool and stack-state series change as runs are queued, start and finish. How stale each
 collector can be depends on what you alert or scale on: scrape it as often as its most
@@ -316,6 +322,8 @@ lists. Enable them one at a time and watch
 | -------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `workerstatus` | `--collector.workerstatus` | A second `workerPools` request that lists every worker of every pool, as `workerpools` does; 4 series per private pool |
 | `accountmetrics` | `--collector.accountmetrics` | One `metrics` request with four fields; 4 series plus one per vendor in use |
+| `queue` | `--collector.queue` | Another `workerPools` request, with a search and a count of waiting runs per pool; up to 2 series per private pool |
+| `publicqueue` | `--collector.publicqueue` | One `publicWorkerPool` request with the same search and count; up to 2 series |
 
 Run opt-in collectors with `--partial-scrapes`. Every collector shares one `--scrape-timeout`
 deadline, and in the default strict mode one collector that fails or runs out of time fails the
@@ -330,6 +338,10 @@ warning at startup when an opt-in collector is enabled without `--partial-scrape
 | `spacelift_current_resources_count_by_vendor` | `accountmetrics` | `vendor` | Resources by the vendor of the stack that manages them, such as `Terraform` or `OpenTofu`. Ansible stacks are not counted |
 | `spacelift_current_stacks_count_by_drift_detection` | `accountmetrics` | `drift_detection` | Stacks with drift detection `enabled` and `disabled` |
 | `spacelift_current_runs_scheduled_for_termination` | `accountmetrics` | | Unfinished runs that Spacelift will soon terminate because of their age |
+| `spacelift_worker_pool_oldest_pending_run_created_timestamp_seconds` | `queue` | `worker_pool_id`, `worker_pool_name` | Creation time of the oldest run that is ready to start and waiting for a worker. Absent when there is none or when `spacelift_worker_pool_pending_runs_truncated` is 1 |
+| `spacelift_worker_pool_pending_runs_truncated` | `queue` | `worker_pool_id`, `worker_pool_name` | 1 when the API returned only some of those runs, so the oldest is unknown; 0 when it returned all of them |
+| `spacelift_public_worker_pool_oldest_pending_run_created_timestamp_seconds` | `publicqueue` | | The same for the account's runs on the public worker pool |
+| `spacelift_public_worker_pool_pending_runs_truncated` | `publicqueue` | | The same for the public worker pool |
 
 `spacelift_worker_pool_workers_by_status` breaks the default pool series down by status. Both
 drained statuses carry the `drained_` prefix because `spacelift_worker_pool_workers_drained`
@@ -359,6 +371,29 @@ gated, so a Self-Hosted release whose schema lacks one reports the collector as 
 spacelift_current_stacks_count_by_drift_detection{drift_detection="enabled"}
   / ignoring(drift_detection) sum without (drift_detection) (spacelift_current_stacks_count_by_drift_detection)
 ```
+
+`queue` and `publicqueue` show how far behind a worker pool is, as a stand-in for queue wait time:
+
+```promql
+# Pools whose oldest waiting run was created more than 10 minutes ago, or whose queue is too long
+# for the API to return in full
+time() - spacelift_worker_pool_oldest_pending_run_created_timestamp_seconds > 600
+  or spacelift_worker_pool_pending_runs_truncated == 1
+```
+
+- **The age starts when the run was created, not when it became ready.** It includes any time the
+  run was blocked behind another run on the same stack, so it is an upper bound on the wait for a
+  worker.
+- **Only runs in the `READY` state count.** A confirmed run waiting for a worker to apply it does
+  not, because its age includes the plan and the wait for confirmation. It can still count in
+  `runs_pending`, so that series can be above 0 while the oldest-run series is absent.
+- **A truncated queue has no oldest-run series.** Alert on both, as above: an alert on the age alone
+  resolves when the queue grows past what the API returns.
+- **`queue` needs an API key that was not created as a machine user.** The API refuses the search on
+  private pools to machine users, and the collector then reads as unsupported. `publicqueue` works
+  with either kind of key.
+- **The runs and their count are not read at the same instant.** A run that is queued or starts
+  between the two can misreport `truncated` for one scrape.
 
 ## Collector cache TTL
 

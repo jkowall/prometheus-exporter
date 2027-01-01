@@ -198,6 +198,8 @@ func TestQueryShape(t *testing.T) {
 		"PrometheusExporter_Aggregates":       `query PrometheusExporter_Aggregates{metrics{stacksCountByState{value,labels},resourcesCountByDrift{value,labels},avgStackSizeByResourceCount{value,labels},averageRunDuration{value,labels},medianRunDuration{value,labels}}}`,
 		"PrometheusExporter_WorkerStatus":     `query PrometheusExporter_WorkerStatus{workerPools{id,name,workers{busy,drained}}}`,
 		"PrometheusExporter_AccountMetrics":   `query PrometheusExporter_AccountMetrics{metrics{maxStackSizeByResourceCount{value,labels},resourcesCountByVendor{value,labels},driftDetectionCoverage{value,labels},runsScheduledForTermination{totalCount}}}`,
+		"PrometheusExporter_Queue":            `query PrometheusExporter_Queue($input:SearchInput!$total:SearchSuggestionsInput!){workerPools{id,name,searchSchedulableRuns(input:$input){edges{node{run{createdAt}}},pageInfo{hasNextPage}},searchSchedulableRunsSuggestions(input:$total){filteredCount}}}`,
+		"PrometheusExporter_PublicQueue":      `query PrometheusExporter_PublicQueue($input:SearchInput!$total:SearchSuggestionsInput!){publicWorkerPool{searchSchedulableRuns(input:$input){edges{node{run{createdAt}}},pageInfo{hasNextPage}},searchSchedulableRunsSuggestions(input:$total){filteredCount}}}`,
 	}
 
 	seen := map[string]string{}
@@ -218,7 +220,13 @@ func TestQueryShape(t *testing.T) {
 
 	// The variables each document sends are part of its cost too, and are not
 	// visible in the document text. A document absent here sends none.
-	expectedVariables := map[string]string{}
+	// The queue collectors ask for waiting runs only: without the predicate a
+	// run that a worker is still executing would pass for the oldest in line.
+	const readyRuns = `{"input":{"predicates":[{"field":"state","constraint":{"enumEquals":["READY"]}}],"orderBy":[{"field":"createdAt","direction":"ASC"}]},"total":{"predicates":[{"field":"state","constraint":{"enumEquals":["READY"]}}],"fields":[]}}`
+	expectedVariables := map[string]string{
+		"PrometheusExporter_Queue":       readyRuns,
+		"PrometheusExporter_PublicQueue": readyRuns,
+	}
 	for operation, sent := range stub.recordedVariables() {
 		for _, got := range sent {
 			if want := expectedVariables[operation]; got != want {
