@@ -34,6 +34,7 @@ var collectorSpecs = []collectorSpec{
 	{name: "accountmetrics", defaultEnabled: false, build: collector.NewAccountMetrics},
 	{name: "queue", defaultEnabled: false, build: collector.NewQueue},
 	{name: "publicqueue", defaultEnabled: false, build: collector.NewPublicQueue},
+	{name: "stacks", defaultEnabled: false, build: collector.NewStacks},
 }
 
 // newCollectors builds the enabled collectors. A collector absent from enabled
