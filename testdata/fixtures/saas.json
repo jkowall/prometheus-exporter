@@ -3,13 +3,32 @@
     "publicWorkerPool": {
       "parallelism": 10,
       "busyWorkers": 3,
-      "pendingRuns": 2
+      "pendingRuns": 2,
+      "searchSchedulableRuns": {
+        "edges": [
+          { "node": { "run": { "createdAt": 1752700300 } } },
+          { "node": { "run": { "createdAt": 1752700900 } } }
+        ],
+        "pageInfo": { "hasNextPage": false }
+      },
+      "searchSchedulableRunsSuggestions": { "filteredCount": 2 }
     },
     "workerPools": [
       {
         "id": "01HQZX9K7P2M3N4Q5R6S7T8U9V",
         "name": "production",
         "pendingRuns": 5,
+        "searchSchedulableRuns": {
+          "edges": [
+            { "node": { "run": { "createdAt": 1752700000 } } },
+            { "node": { "run": { "createdAt": 1752700060 } } },
+            { "node": { "run": { "createdAt": 1752700120 } } },
+            { "node": { "run": { "createdAt": 1752700180 } } },
+            { "node": { "run": { "createdAt": 1752700240 } } }
+          ],
+          "pageInfo": { "hasNextPage": false }
+        },
+        "searchSchedulableRunsSuggestions": { "filteredCount": 5 },
         "busyWorkers": 4,
         "workers": [
           { "id": "worker-a", "drained": false, "busy": true },
@@ -24,6 +43,11 @@
         "id": "01HQZXA1B2C3D4E5F6G7H8J9K0",
         "name": "staging",
         "pendingRuns": 0,
+        "searchSchedulableRuns": {
+          "edges": [],
+          "pageInfo": { "hasNextPage": false }
+        },
+        "searchSchedulableRunsSuggestions": { "filteredCount": 0 },
         "busyWorkers": 1,
         "workers": [
           { "id": "worker-g", "drained": false, "busy": true },

@@ -73,6 +73,8 @@ func TestNewAccountAllCollectors(t *testing.T) {
 		`spacelift_current_stacks_count_by_drift_detection{drift_detection="enabled"} 0`,
 		`spacelift_current_stacks_count_by_drift_detection{drift_detection="disabled"} 0`,
 		`spacelift_current_runs_scheduled_for_termination 0`,
+		`spacelift_worker_pool_pending_runs_truncated{`+pool+`} 0`,
+		`spacelift_public_worker_pool_pending_runs_truncated 0`,
 	)
 	for _, line := range present {
 		if !strings.Contains(output, line) {
@@ -83,6 +85,8 @@ func TestNewAccountAllCollectors(t *testing.T) {
 	absent := []string{
 		"spacelift_current_stacks_count_by_state{",
 		"spacelift_current_resources_count_by_vendor{",
+		"spacelift_worker_pool_oldest_pending_run_created_timestamp_seconds{",
+		"spacelift_public_worker_pool_oldest_pending_run_created_timestamp_seconds ",
 	}
 	for _, series := range absent {
 		if strings.Contains(output, series) {
@@ -184,6 +188,8 @@ func TestOptInCollectorFailurePolicy(t *testing.T) {
 	}{
 		"workerstatus":   {operation: "PrometheusExporter_WorkerStatus", missingField: "busy", onType: "Worker"},
 		"accountmetrics": {operation: "PrometheusExporter_AccountMetrics", missingField: "runsScheduledForTermination", onType: "SpaceliftMetrics", gated: true},
+		"queue":          {operation: "PrometheusExporter_Queue", missingField: "searchSchedulableRuns", onType: "WorkerPool", gated: true},
+		"publicqueue":    {operation: "PrometheusExporter_PublicQueue", missingField: "searchSchedulableRunsSuggestions", onType: "PublicWorkerPool", gated: true},
 	}
 
 	for _, spec := range collectorSpecs {

@@ -3,13 +3,23 @@
     "publicWorkerPool": {
       "parallelism": 2,
       "busyWorkers": 0,
-      "pendingRuns": 0
+      "pendingRuns": 0,
+      "searchSchedulableRuns": {
+        "edges": [],
+        "pageInfo": { "hasNextPage": false }
+      },
+      "searchSchedulableRunsSuggestions": { "filteredCount": 0 }
     },
     "workerPools": [
       {
         "id": "01HQZXE1B2C3D4E5F6G7H8J9K0",
         "name": "first-pool",
         "pendingRuns": 0,
+        "searchSchedulableRuns": {
+          "edges": [],
+          "pageInfo": { "hasNextPage": false }
+        },
+        "searchSchedulableRunsSuggestions": { "filteredCount": 0 },
         "busyWorkers": 0,
         "workers": []
       }
