@@ -68,6 +68,12 @@ func TestNewAccountAllCollectors(t *testing.T) {
 	for _, status := range []string{"busy", "drained_busy", "drained_idle", "idle"} {
 		present = append(present, `spacelift_worker_pool_workers_by_status{status="`+status+`",`+pool+`} 0`)
 	}
+	present = append(present,
+		`spacelift_current_max_stack_resources 0`,
+		`spacelift_current_stacks_count_by_drift_detection{drift_detection="enabled"} 0`,
+		`spacelift_current_stacks_count_by_drift_detection{drift_detection="disabled"} 0`,
+		`spacelift_current_runs_scheduled_for_termination 0`,
+	)
 	for _, line := range present {
 		if !strings.Contains(output, line) {
 			t.Errorf("missing %q in:\n%s", line, output)
@@ -76,6 +82,7 @@ func TestNewAccountAllCollectors(t *testing.T) {
 
 	absent := []string{
 		"spacelift_current_stacks_count_by_state{",
+		"spacelift_current_resources_count_by_vendor{",
 	}
 	for _, series := range absent {
 		if strings.Contains(output, series) {
@@ -175,7 +182,8 @@ func TestOptInCollectorFailurePolicy(t *testing.T) {
 		missingField, onType string
 		gated                bool
 	}{
-		"workerstatus": {operation: "PrometheusExporter_WorkerStatus", missingField: "busy", onType: "Worker"},
+		"workerstatus":   {operation: "PrometheusExporter_WorkerStatus", missingField: "busy", onType: "Worker"},
+		"accountmetrics": {operation: "PrometheusExporter_AccountMetrics", missingField: "runsScheduledForTermination", onType: "SpaceliftMetrics", gated: true},
 	}
 
 	for _, spec := range collectorSpecs {

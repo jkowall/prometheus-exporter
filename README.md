@@ -177,6 +177,8 @@ OPTIONS:
    --collector.aggregates.cache-ttl duration        Serve the aggregates collector's last result for this long instead of querying the API on every scrape. A failure is retried after at most 30s, or this duration if shorter, and a request cut short by --scrape-timeout is not kept. 0 queries on every scrape (default: 0s) [$SPACELIFT_PROMEX_COLLECTOR_AGGREGATES_CACHE_TTL]
    --[no-]collector.workerstatus     Enable the workerstatus collector (default: false) [$SPACELIFT_PROMEX_COLLECTOR_WORKERSTATUS]
    --collector.workerstatus.cache-ttl duration      Serve the workerstatus collector's last result for this long instead of querying the API on every scrape. A failure is retried after at most 30s, or this duration if shorter, and a request cut short by --scrape-timeout is not kept. 0 queries on every scrape (default: 0s) [$SPACELIFT_PROMEX_COLLECTOR_WORKERSTATUS_CACHE_TTL]
+   --[no-]collector.accountmetrics   Enable the accountmetrics collector (default: false) [$SPACELIFT_PROMEX_COLLECTOR_ACCOUNTMETRICS]
+   --collector.accountmetrics.cache-ttl duration    Serve the accountmetrics collector's last result for this long instead of querying the API on every scrape. A failure is retried after at most 30s, or this duration if shorter, and a request cut short by --scrape-timeout is not kept. 0 queries on every scrape (default: 0s) [$SPACELIFT_PROMEX_COLLECTOR_ACCOUNTMETRICS_CACHE_TTL]
 ```
 
 ## Version
@@ -238,6 +240,7 @@ What each collector serves:
 | `usage`            | Billing-period start, end and usage counters                                                  |
 | `aggregates`       | Account-wide stack counts by state, resource drift, average stack size and run-duration stats |
 | `workerstatus`     | Opt-in: per-pool worker counts by status, listing every worker again                          |
+| `accountmetrics`   | Opt-in: largest stack, resources by vendor, drift detection coverage, expiring runs           |
 
 Worker pool and stack-state series change as runs are queued, start and finish. How stale each
 collector can be depends on what you alert or scale on: scrape it as often as its most
@@ -293,8 +296,8 @@ The following metrics are provided by the exporter:
 | `spacelift_current_stacks_count_by_state`                  | `state`                              | The number of stacks grouped by state                                                          |
 | `spacelift_current_resources_count_by_drift`               | `state`                              | The number of resources by drift                                                               |
 | `spacelift_current_avg_stack_size_by_resource_count`       |                                      | The average stack size by resource count                                                       |
-| `spacelift_current_average_run_duration`                   |                                      | The average run duration                                                                       |
-| `spacelift_current_median_run_duration`                    |                                      | The median run duration                                                                        |
+| `spacelift_current_average_run_duration`                   |                                      | The average run duration, in nanoseconds                                                       |
+| `spacelift_current_median_run_duration`                    |                                      | The median run duration, in nanoseconds                                                        |
 | `spacelift_scrape_collector_success`                       | `collector`                          | Whether the collector succeeded on the last scrape (1) or failed (0)                           |
 | `spacelift_scrape_collector_supported`                     | `collector`                          | Whether the collector's data is available on this deployment, tier and API key (1) or not (0) |
 | `spacelift_scrape_collector_duration_seconds`              | `collector`                          | The duration in seconds of the collector's request to the Spacelift API on the last scrape     |
@@ -312,6 +315,7 @@ lists. Enable them one at a time and watch
 | Collector      | Flag                       | Cost per scrape                                                                                                        |
 | -------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `workerstatus` | `--collector.workerstatus` | A second `workerPools` request that lists every worker of every pool, as `workerpools` does; 4 series per private pool |
+| `accountmetrics` | `--collector.accountmetrics` | One `metrics` request with four fields; 4 series plus one per vendor in use |
 
 Run opt-in collectors with `--partial-scrapes`. Every collector shares one `--scrape-timeout`
 deadline, and in the default strict mode one collector that fails or runs out of time fails the
@@ -322,6 +326,10 @@ warning at startup when an opt-in collector is enabled without `--partial-scrape
 | Metric                                    | Collector      | Labels                                         | Description                                                                                               |
 | ----------------------------------------- | -------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `spacelift_worker_pool_workers_by_status` | `workerstatus` | `worker_pool_id`, `worker_pool_name`, `status` | Workers by status: `idle`, `busy`, `drained_idle` (drained and idle) or `drained_busy` (drained and busy) |
+| `spacelift_current_max_stack_resources` | `accountmetrics` | | The number of resources in the stack that has the most |
+| `spacelift_current_resources_count_by_vendor` | `accountmetrics` | `vendor` | Resources by the vendor of the stack that manages them, such as `Terraform` or `OpenTofu`. Ansible stacks are not counted |
+| `spacelift_current_stacks_count_by_drift_detection` | `accountmetrics` | `drift_detection` | Stacks with drift detection `enabled` and `disabled` |
+| `spacelift_current_runs_scheduled_for_termination` | `accountmetrics` | | Unfinished runs that Spacelift will soon terminate because of their age |
 
 `spacelift_worker_pool_workers_by_status` breaks the default pool series down by status. Both
 drained statuses carry the `drained_` prefix because `spacelift_worker_pool_workers_drained`
@@ -339,6 +347,17 @@ reports the collector as failed rather than unsupported.
 ```promql
 # Pools with drained workers that are still finishing a run
 spacelift_worker_pool_workers_by_status{status="drained_busy"} > 0
+```
+
+`accountmetrics` adds the other current counts of the `metrics` API to those `aggregates` exports.
+Like `aggregates`, it counts only what the API key can read. Its data moves slowly, so it suits a
+[cache TTL](#collector-cache-ttl) of several minutes. Every field it reads is declared as version
+gated, so a Self-Hosted release whose schema lacks one reports the collector as unsupported.
+
+```promql
+# Share of stacks with drift detection enabled
+spacelift_current_stacks_count_by_drift_detection{drift_detection="enabled"}
+  / ignoring(drift_detection) sum without (drift_detection) (spacelift_current_stacks_count_by_drift_detection)
 ```
 
 ## Collector cache TTL

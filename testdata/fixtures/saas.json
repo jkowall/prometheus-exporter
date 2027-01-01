@@ -51,7 +51,18 @@
       ],
       "avgStackSizeByResourceCount": [{ "value": 23, "labels": [] }],
       "averageRunDuration": [{ "value": 187000000000, "labels": [] }],
-      "medianRunDuration": [{ "value": 142000000000, "labels": [] }]
+      "medianRunDuration": [{ "value": 142000000000, "labels": [] }],
+      "maxStackSizeByResourceCount": [{ "value": 611, "labels": [] }],
+      "resourcesCountByVendor": [
+        { "value": 1530, "labels": ["Terraform"] },
+        { "value": 322, "labels": ["OpenTofu"] },
+        { "value": 64, "labels": ["Kubernetes"] }
+      ],
+      "driftDetectionCoverage": [
+        { "value": 96, "labels": ["enabled"] },
+        { "value": 42, "labels": ["disabled"] }
+      ],
+      "runsScheduledForTermination": { "totalCount": 3 }
     }
   }
 }
